@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebRTC Camera Test</title>
+    <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+    <div class="container">
+        <h1>🎥 Тест WebRTC Camera</h1>
+        
+        <div id="status" class="status info">
+            Нажмите "Запустить камеру" для начала теста
+        </div>
+        
+        <div class="video-container">
+            <div>
+                <h3>📹 Локальное видео (ваша камера)</h3>
+                <video id="localVideo" autoplay muted playsinline></video>
+            </div>
+            <div>
+                <h3>📺 Удалённое видео (пока пустое)</h3>
+                <video id="remoteVideo" autoplay playsinline></video>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button id="startBtn" class="start-btn">📷 Запустить камеру</button>
+            <button id="stopBtn" class="stop-btn" disabled>⛔ Остановить камеру</button>
+        </div>
+        
+        <div class="info">
+            <h3>ℹ️ Информация о тесте:</h3>
+            <ul>
+                <li><strong>Цель:</strong> Проверить доступ к камере и микрофону</li>
+                <li><strong>Браузер:</strong> <span id="browserInfo">Определяется...</span></li>
+                <li><strong>getUserMedia поддержка:</strong> <span id="getUserMediaSupport">Проверяется...</span></li>
+                <li><strong>HTTPS:</strong> <span id="httpsStatus">Проверяется...</span></li>
+            </ul>
+            
+            <div id="deviceInfo">
+                <h4>📱 Доступные устройства:</h4>
+                <div id="deviceList">Сканирование устройств...</div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="./js/main.js"></script>
+</body>
+</html>

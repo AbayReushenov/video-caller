@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebRTC Camera Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f0f0f0;
+        }
+        
+        .container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .video-container {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        
+        video {
+            width: 400px;
+            height: 300px;
+            border: 2px solid #333;
+            border-radius: 8px;
+            background-color: #000;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            padding: 12px 24px;
+            font-size: 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .start-btn {
+            background-color: #4CAF50;
+            color: white;
+        }
+        
+        .start-btn:hover:not(:disabled) {
+            background-color: #45a049;
+        }
+        
+        .stop-btn {
+            background-color: #f44336;
+            color: white;
+        }
+        
+        .stop-btn:hover:not(:disabled) {
+            background-color: #da190b;
+        }
+        
+        .info {
+            background-color: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+        
+        .status {
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+            font-weight: bold;
+        }
+        
+        .status.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .status.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .status.info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        
+        /* Мобильная адаптация */
+        @media (max-width: 768px) {
+            .video-container {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            video {
+                width: 100%;
+                max-width: 350px;
+                height: auto;
+            }
+            
+            .controls {
+                flex-direction: column;
+            }
+            
+            button {
+                width: 100%;
+                max-width: 300px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎥 Тест WebRTC Camera</h1>
+        
+        <div id="status" class="status info">
+            Нажмите "Запустить камеру" для начала теста
+        </div>
+        
+        <div class="video-container">
+            <div>
+                <h3>📹 Локальное видео (ваша камера)</h3>
+                <video id="localVideo" autoplay muted playsinline></video>
+            </div>
+            <div>
+                <h3>📺 Удалённое видео (пока пустое)</h3>
+                <video id="remoteVideo" autoplay playsinline></video>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button id="startBtn" class="start-btn">📷 Запустить камеру</button>
+            <button id="stopBtn" class="stop-btn" disabled>⛔ Остановить камеру</button>
+        </div>
+        
+        <div class="info">
+            <h3>ℹ️ Информация о тесте:</h3>
+            <ul>
+                <li><strong>Цель:</strong> Проверить доступ к камере и микрофону</li>
+                <li><strong>Браузер:</strong> <span id="browserInfo">Определяется...</span></li>
+                <li><strong>getUserMedia поддержка:</strong> <span id="getUserMediaSupport">Проверяется...</span></li>
+                <li><strong>HTTPS:</strong> <span id="httpsStatus">Проверяется...</span></li>
+            </ul>
+            
+            <div id="deviceInfo">
+                <h4>📱 Доступные устройства:</h4>
+                <div id="deviceList">Сканирование устройств...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Глобальные переменные
+        let localStream = null;
+        let localVideo = null;
+        let remoteVideo = null;
+        let startBtn = null;
+        let stopBtn = null;
+        let statusDiv = null;
+
+        // Инициализация после загрузки DOM
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeElements();
+            checkBrowserSupport();
+            checkDevices();
+            setupEventListeners();
+        });
+
+        // Получение ссылок на элементы
+        function initializeElements() {
+            localVideo = document.getElementById('localVideo');
+            remoteVideo = document.getElementById('remoteVideo');
+            startBtn = document.getElementById('startBtn');
+            stopBtn = document.getElementById('stopBtn');
+            statusDiv = document.getElementById('status');
+        }
+
+        // Проверка поддержки браузера
+        function checkBrowserSupport() {
+            // Информация о браузере
+            const browserInfo = getBrowserInfo();
+            document.getElementById('browserInfo').textContent = browserInfo;
+
+            // Проверка getUserMedia
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                document.getElementById('getUserMediaSupport').textContent = '✅ Поддерживается';
+            } else {
+                document.getElementById('getUserMediaSupport').textContent = '❌ НЕ поддерживается';
+                showStatus('Ваш браузер не поддерживает getUserMedia API', 'error');
+                startBtn.disabled = true;
+                return;
+            }
+
+            // Проверка HTTPS
+            const isHttps = location.protocol === 'https:' || location.hostname === 'localhost';
+            document.getElementById('httpsStatus').textContent = isHttps ? '✅ Безопасное соединение' : '❌ Требуется HTTPS';
+            
+            if (!isHttps) {
+                showStatus('Для работы камеры требуется HTTPS соединение', 'error');
+            }
+        }
+
+        // Определение браузера
+        function getBrowserInfo() {
+            const userAgent = navigator.userAgent;
+            if (userAgent.includes('Chrome')) return 'Google Chrome';
+            if (userAgent.includes('Firefox')) return 'Mozilla Firefox';
+            if (userAgent.includes('Safari') && !userAgent.includes('Chrome')) return 'Apple Safari';
+            if (userAgent.includes('Edge')) return 'Microsoft Edge';
+            return 'Неизвестный браузер';
+        }
+
+        // Сканирование доступных устройств
+        async function checkDevices() {
+            try {
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const videoDevices = devices.filter(device => device.kind === 'videoinput');
+                const audioDevices = devices.filter(device => device.kind === 'audioinput');
+                
+                let deviceHTML = '<ul>';
+                deviceHTML += `<li>📹 Видеоустройств: ${videoDevices.length}</li>`;
+                deviceHTML += `<li>🎤 Аудиоустройств: ${audioDevices.length}</li>`;
+                
+                videoDevices.forEach((device, index) => {
+                    deviceHTML += `<li>Камера ${index + 1}: ${device.label || 'Неизвестное устройство'}</li>`;
+                });
+                
+                audioDevices.forEach((device, index) => {
+                    deviceHTML += `<li>Микрофон ${index + 1}: ${device.label || 'Неизвестное устройство'}</li>`;
+                });
+                
+                deviceHTML += '</ul>';
+                document.getElementById('deviceList').innerHTML = deviceHTML;
+            } catch (error) {
+                document.getElementById('deviceList').innerHTML = 'Не удалось получить список устройств';
+                console.error('Ошибка при сканировании устройств:', error);
+            }
+        }
+
+        // Настройка обработчиков событий
+        function setupEventListeners() {
+            startBtn.addEventListener('click', startCamera);
+            stopBtn.addEventListener('click', stopCamera);
+        }
+
+        // Запуск камеры
+        async function startCamera() {
+            try {
+                showStatus('Запрашиваем доступ к камере и микрофону...', 'info');
+                startBtn.disabled = true;
+
+                // Конфигурация для getUserMedia
+                const constraints = {
+                    video: {
+                        width: { ideal: 640 },
+                        height: { ideal: 480 },
+                        facingMode: 'user' // Фронтальная камера по умолчанию
+                    },
+                    audio: {
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true
+                    }
+                };
+
+                // Запрос доступа к медиаустройствам
+                localStream = await navigator.mediaDevices.getUserMedia(constraints);
+                
+                // Подключение потока к локальному видео
+                localVideo.srcObject = localStream;
+                
+                // Обновление статуса
+                showStatus('✅ Камера успешно запущена!', 'success');
+                
+                // Обновление кнопок
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                
+                // Логирование информации о потоке
+                logStreamInfo(localStream);
+                
+                // Обновление списка устройств (теперь с названиями)
+                checkDevices();
+
+            } catch (error) {
+                console.error('Ошибка при запуске камеры:', error);
+                handleCameraError(error);
+                startBtn.disabled = false;
+            }
+        }
+
+        // Остановка камеры
+        function stopCamera() {
+            if (localStream) {
+                // Остановка всех треков
+                localStream.getTracks().forEach(track => {
+                    track.stop();
+                    console.log(`Остановлен трек: ${track.kind}`);
+                });
+                
+                // Очистка видео элемента
+                localVideo.srcObject = null;
+                localStream = null;
+                
+                showStatus('Камера остановлена', 'info');
+                
+                // Обновление кнопок
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+            }
+        }
+
+        // Обработка ошибок камеры
+        function handleCameraError(error) {
+            let message = 'Неизвестная ошибка доступа к камере';
+            
+            switch (error.name) {
+                case 'NotAllowedError':
+                    message = '❌ Доступ к камере запрещён пользователем. Разрешите доступ в настройках браузера.';
+                    break;
+                case 'NotFoundError':
+                    message = '❌ Камера или микрофон не найдены на устройстве.';
+                    break;
+                case 'NotSupportedError':
+                    message = '❌ Браузер не поддерживает доступ к медиаустройствам.';
+                    break;
+                case 'NotReadableError':
+                    message = '❌ Камера уже используется другим приложением.';
+                    break;
+                case 'OverconstrainedError':
+                    message = '❌ Запрошенные параметры камеры не поддерживаются.';
+                    break;
+                case 'SecurityError':
+                    message = '❌ Небезопасный контекст. Требуется HTTPS соединение.';
+                    break;
+                default:
+                    message = `❌ Ошибка: ${error.message}`;
+            }
+            
+            showStatus(message, 'error');
+        }
+
+        // Отображение статуса
+        function showStatus(message, type = 'info') {
+            statusDiv.textContent = message;
+            statusDiv.className = `status ${type}`;
+        }
+
+        // Логирование информации о медиапотоке
+        function logStreamInfo(stream) {
+            console.log('=== Информация о медиапотоке ===');
+            console.log('Stream ID:', stream.id);
+            
+            stream.getTracks().forEach(track => {
+                console.log(`${track.kind.toUpperCase()} трек:`, {
+                    label: track.label,
+                    enabled: track.enabled,
+                    muted: track.muted,
+                    readyState: track.readyState,
+                    settings: track.getSettings()
+                });
+            });
+        }
+
+        // Обработка ошибок видео элемента
+        localVideo.addEventListener('error', function(e) {
+            console.error('Ошибка видео элемента:', e);
+            showStatus('Ошибка при отображении видео', 'error');
+        });
+
+        // Обработка загрузки видео
+        localVideo.addEventListener('loadedmetadata', function() {
+            console.log('Видео загружено:', {
+                width: localVideo.videoWidth,
+                height: localVideo.videoHeight,
+                duration: localVideo.duration
+            });
+        });
+    </script>
+</body>
+</html>
