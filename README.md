@@ -57,5 +57,39 @@ git commit -m "chore: initial modular refactor"
 # git push -u origin main
 ```
 
+## План тестирования
+
+# Этап 1: Запуск сервера
+```bash
+cd video-caller-server
+npm run dev
+
+```
+# Этап 2: Подготовка двух копий клиента
+```bash
+# Создать копию для второго пользователя
+cp -r video-caller video-caller-user2
+```
+
+# Этап 3: Запуск клиентов
+```bash
+# Терминал 2
+cd video-caller
+python3 -m http.server 8080
+
+# Терминал 3
+cd video-caller-user2
+python3 -m http.server 8081
+```
+
+# Этап 4: Тестирование
+Браузер 1: http://localhost:8080 → Запустить камеру → Ввести комнату "test123"
+
+Браузер 2: http://localhost:8081 → Запустить камеру → Ввести комнату "test123"
+
+Результат: Должны увидеть видео друг друга в элементе remoteVideo
+
+Такая схема позволит полноценно протестировать WebRTC соединение локально перед деплоем на Render !
+
 ## Лицензия
 MIT
